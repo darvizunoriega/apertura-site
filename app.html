@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Apertura — Crear slideshow</title>
+<style>
+  :root{
+    --ink:#11151c;
+    --paper:#f7f5f0;
+    --paper-dim:#efece4;
+    --accent:#ff5b3a;
+    --line:#dedacd;
+    --max:1100px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  a{color:inherit;}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 28px;}
+  header{padding:22px 0;border-bottom:1px solid var(--line);}
+  .nav{display:flex;align-items:center;justify-content:space-between;}
+  .logo{font-family:Georgia,serif;font-weight:700;font-size:1.25rem;display:flex;align-items:center;gap:8px;}
+  .logo svg{flex:none;}
+  .back{font-size:.88rem;opacity:.65;font-weight:600;}
+
+  main{padding:46px 0 90px;}
+  h1{font-size:1.9rem;margin:0 0 6px;}
+  .sub{opacity:.65;margin:0 0 34px;font-size:1rem;}
+
+  /* dropzone */
+  .dropzone{
+    border:2px dashed var(--line);border-radius:18px;
+    padding:50px 20px;text-align:center;cursor:pointer;
+    transition:.18s ease;background:var(--paper-dim);
+  }
+  .dropzone.drag{border-color:var(--accent);background:#fff1ec;}
+  .dropzone h3{margin:0 0 6px;font-size:1.1rem;}
+  .dropzone p{margin:0;opacity:.6;font-size:.9rem;}
+  .dropzone input{display:none;}
+  .dz-icon{margin-bottom:14px;}
+
+  /* grid */
+  .grid-head{display:flex;align-items:center;justify-content:space-between;margin:36px 0 16px;}
+  .grid-head h2{font-size:1.1rem;margin:0;}
+  .count{opacity:.55;font-size:.88rem;}
+  #grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;
+    min-height:10px;
+  }
+  .thumb{
+    position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;
+    background:#000;cursor:grab;border:2px solid transparent;
+  }
+  .thumb.dragging{opacity:.35;}
+  .thumb img{width:100%;height:100%;object-fit:cover;}
+  .thumb .rm{
+    position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;
+    background:rgba(17,21,28,.65);color:#fff;border:none;font-size:14px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;line-height:1;
+  }
+  .thumb .num{
+    position:absolute;bottom:6px;left:6px;background:rgba(17,21,28,.65);color:#fff;
+    font-size:.72rem;padding:2px 7px;border-radius:20px;font-weight:600;
+  }
+  .empty-hint{opacity:.45;font-size:.88rem;grid-column:1/-1;padding:18px 0;}
+
+  /* settings */
+  .panel{
+    margin-top:42px;background:var(--paper-dim);border:1px solid var(--line);
+    border-radius:18px;padding:26px 28px;
+  }
+  .panel h2{font-size:1.05rem;margin:0 0 18px;}
+  .settings-row{display:flex;flex-wrap:wrap;gap:26px;}
+  .field{display:flex;flex-direction:column;gap:8px;min-width:170px;}
+  .field label{font-size:.82rem;font-weight:600;opacity:.7;}
+  select,input[type=range]{
+    font-family:inherit;font-size:.92rem;padding:9px 10px;border-radius:9px;
+    border:1px solid var(--line);background:#fff;
+  }
+  .music-btn{
+    display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:9px;
+    border:1px solid var(--line);background:#fff;font-size:.88rem;cursor:pointer;font-weight:600;
+  }
+  .music-name{font-size:.8rem;opacity:.6;margin-top:6px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  .actions{display:flex;gap:14px;margin-top:36px;flex-wrap:wrap;}
+  .btn{
+    padding:14px 26px;border-radius:30px;font-weight:700;font-size:.95rem;border:none;cursor:pointer;
+  }
+  .btn-primary{background:var(--accent);color:#11151c;box-shadow:0 12px 26px -10px rgba(255,91,58,.55);}
+  .btn-primary:disabled{background:#ddd6c8;color:#9b9484;box-shadow:none;cursor:not-allowed;}
+  .btn-ghost{background:transparent;border:1.5px solid var(--ink);color:var(--ink);}
+  .save-status{margin-top:14px;font-size:.85rem;opacity:.6;min-height:1.2em;}
+
+  /* player */
+  #player{
+    position:fixed;inset:0;background:#000;z-index:200;display:none;
+    align-items:center;justify-content:center;overflow:hidden;
+  }
+  #player.active{display:flex;}
+  .slide{
+    position:absolute;inset:0;opacity:0;transition:opacity 1s ease;
+    background-size:cover;background-position:center;
+  }
+  .slide.show{opacity:1;}
+  .slide.kenburns{animation:kb 7s ease-in-out forwards;}
+  @keyframes kb{from{transform:scale(1);}to{transform:scale(1.12);}}
+  .slide.slidein{transition:opacity .6s ease, transform 1s ease;}
+
+  .player-ui{
+    position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+    padding:26px;z-index:5;opacity:0;transition:opacity .25s ease;pointer-events:none;
+  }
+  #player:hover .player-ui, .player-ui.show{opacity:1;pointer-events:auto;}
+  .player-top{display:flex;justify-content:flex-end;}
+  .icon-btn{
+    width:42px;height:42px;border-radius:50%;border:none;background:rgba(255,255,255,.12);
+    color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    backdrop-filter:blur(6px);
+  }
+  .icon-btn:hover{background:rgba(255,255,255,.25);}
+  .player-bottom{display:flex;flex-direction:column;gap:14px;align-items:center;}
+  .progress-row{display:flex;gap:6px;}
+  .progress-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.35);transition:.2s;}
+  .progress-dot.active{background:var(--accent);width:20px;border-radius:5px;}
+  .player-controls{display:flex;gap:16px;align-items:center;}
+
+  @media(max-width:640px){
+    .settings-row{gap:18px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <div class="logo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="10" stroke="#11151c" stroke-width="1.4"/>
+        <path d="M12 4.5 15.5 10.5 12 12 8.5 10.5 12 4.5Z" fill="#ff5b3a"/>
+        <path d="M19.5 8 14 9.8 13 12 16.7 14.2 19.5 8Z" fill="#ff5b3a" opacity=".75"/>
+        <path d="M16.7 17.8 12.7 14.5 12 12 9.7 17.5 16.7 17.8Z" fill="#ff5b3a" opacity=".55"/>
+        <path d="M7.3 17.8 8.7 12.2 12 12 9 17 7.3 17.8Z" fill="#ff5b3a" opacity=".4"/>
+      </svg>
+      Apertura
+    </div>
+    <a class="back" href="#">&larr; Volver al inicio</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Crea tu slideshow</h1>
+  <p class="sub">Sube tus fotos, ordénalas arrastrándolas y reprodúcelas en pantalla completa. Todo se queda en tu navegador — no se sube a ningún servidor.</p>
+
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="fileInput" accept="image/*" multiple />
+    <div class="dz-icon">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M12 16V4M12 4 7 9M12 4l5 5" stroke="#ff5b3a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="#11151c" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <h3>Arrastra tus fotos aquí</h3>
+    <p>o haz clic para elegirlas desde tu computadora (JPG, PNG, WEBP)</p>
+  </div>
+
+  <div class="grid-head">
+    <h2>Tus fotos</h2>
+    <span class="count" id="count">0 fotos</span>
+  </div>
+  <div id="grid"><p class="empty-hint" id="emptyHint">Aún no subes ninguna foto.</p></div>
+
+  <div class="panel">
+    <h2>Ajustes del slideshow</h2>
+    <div class="settings-row">
+      <div class="field">
+        <label>Transición</label>
+        <select id="transition">
+          <option value="fade">Disolvencia (fade)</option>
+          <option value="kenburns">Zoom suave (Ken Burns)</option>
+          <option value="slide">Deslizar</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Duración por foto: <span id="durVal">4s</span></label>
+        <input type="range" id="duration" min="2" max="10" value="4" />
+      </div>
+      <div class="field">
+        <label>Música de fondo (opcional)</label>
+        <label class="music-btn" for="musicInput">
+          🎵 Elegir audio
+        </label>
+        <input type="file" id="musicInput" accept="audio/*" style="display:none" />
+        <span class="music-name" id="musicName">Ninguna seleccionada</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="playBtn" disabled>▶ Reproducir slideshow</button>
+    <button class="btn btn-ghost" id="saveBtn">💾 Guardar proyecto</button>
+    <button class="btn btn-ghost" id="clearBtn">Borrar todo</button>
+  </div>
+  <p class="save-status" id="saveStatus"></p>
+</main>
+
+<div id="player">
+  <div id="slidesContainer"></div>
+  <audio id="bgMusic" loop></audio>
+  <div class="player-ui show" id="playerUi">
+    <div class="player-top">
+      <button class="icon-btn" id="closeBtn" title="Cerrar (Esc)">✕</button>
+    </div>
+    <div class="player-bottom">
+      <div class="progress-row" id="progressRow"></div>
+      <div class="player-controls">
+        <button class="icon-btn" id="prevBtn">‹</button>
+        <button class="icon-btn" id="pauseBtn">⏸</button>
+        <button class="icon-btn" id="nextBtn">›</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'apertura_slideshow_project';
+  const photos = []; // {id, url}
+  let dragSrcIdx = null;
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const grid = document.getElementById('grid');
+  const emptyHint = document.getElementById('emptyHint');
+  const countEl = document.getElementById('count');
+  const playBtn = document.getElementById('playBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const saveBtn = document.getElementById('saveBtn');
+  const saveStatus = document.getElementById('saveStatus');
+  const durationInput = document.getElementById('duration');
+  const transitionSelect = document.getElementById('transition');
+
+  function saveProject(showStatus){
+    try{
+      const data = {
+        photos: photos.map(p => p.url),
+        transition: transitionSelect.value,
+        duration: durationInput.value,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      if(showStatus){
+        saveStatus.textContent = 'Guardado en este navegador ✓ — ' + new Date().toLocaleTimeString();
+      }
+    } catch(err){
+      saveStatus.textContent = 'No se pudo guardar (puede que tengas demasiadas fotos para la memoria del navegador).';
+    }
+  }
+
+  function loadProject(){
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return;
+    try{
+      const data = JSON.parse(raw);
+      if(data.photos && data.photos.length){
+        data.photos.forEach(url => photos.push({ id: Date.now()+Math.random(), url }));
+        if(data.transition) transitionSelect.value = data.transition;
+        if(data.duration){ durationInput.value = data.duration; durVal.textContent = data.duration + 's'; }
+        saveStatus.textContent = 'Se restauró tu último proyecto guardado.';
+      }
+    } catch(err){ /* ignore corrupted data */ }
+  }
+
+  saveBtn.addEventListener('click', () => saveProject(true));
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  ['dragenter','dragover'].forEach(ev => dropzone.addEventListener(ev, e => {
+    e.preventDefault(); dropzone.classList.add('drag');
+  }));
+  ['dragleave','drop'].forEach(ev => dropzone.addEventListener(ev, e => {
+    e.preventDefault(); dropzone.classList.remove('drag');
+  }));
+  dropzone.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+  fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+  function handleFiles(fileList){
+    [...fileList].forEach(file => {
+      if(!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        photos.push({ id: Date.now()+Math.random(), url: e.target.result });
+        renderGrid();
+      };
+      reader.readAsDataURL(file);
+    });
+    fileInput.value = '';
+  }
+
+  function renderGrid(){
+    grid.innerHTML = '';
+    if(photos.length === 0){
+      grid.innerHTML = '<p class="empty-hint">Aún no subes ninguna foto.</p>';
+    } else {
+      photos.forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = 'thumb';
+        div.draggable = true;
+        div.dataset.idx = i;
+        div.innerHTML = `<img src="${p.url}" /><span class="num">${i+1}</span><button class="rm" data-idx="${i}">✕</button>`;
+        grid.appendChild(div);
+      });
+    }
+    countEl.textContent = photos.length + (photos.length === 1 ? ' foto' : ' fotos');
+    playBtn.disabled = photos.length === 0;
+    attachDnD();
+    saveProject(false);
+  }
+
+  function attachDnD(){
+    grid.querySelectorAll('.rm').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        photos.splice(+btn.dataset.idx, 1);
+        renderGrid();
+      });
+    });
+    grid.querySelectorAll('.thumb').forEach(thumb => {
+      thumb.addEventListener('dragstart', () => {
+        dragSrcIdx = +thumb.dataset.idx;
+        thumb.classList.add('dragging');
+      });
+      thumb.addEventListener('dragend', () => thumb.classList.remove('dragging'));
+      thumb.addEventListener('dragover', e => e.preventDefault());
+      thumb.addEventListener('drop', e => {
+        e.preventDefault();
+        const targetIdx = +thumb.dataset.idx;
+        if(dragSrcIdx === null || dragSrcIdx === targetIdx) return;
+        const moved = photos.splice(dragSrcIdx, 1)[0];
+        photos.splice(targetIdx, 0, moved);
+        dragSrcIdx = null;
+        renderGrid();
+      });
+    });
+  }
+
+  clearBtn.addEventListener('click', () => {
+    if(photos.length && !confirm('¿Borrar todas las fotos?')) return;
+    photos.length = 0;
+    renderGrid();
+  });
+
+  // settings
+  const durVal = document.getElementById('durVal');
+  durationInput.addEventListener('input', () => { durVal.textContent = durationInput.value + 's'; saveProject(false); });
+  transitionSelect.addEventListener('change', () => saveProject(false));
+
+  const musicInput = document.getElementById('musicInput');
+  const musicName = document.getElementById('musicName');
+  const bgMusic = document.getElementById('bgMusic');
+  musicInput.addEventListener('change', () => {
+    const f = musicInput.files[0];
+    if(!f) return;
+    musicName.textContent = f.name;
+    bgMusic.src = URL.createObjectURL(f);
+  });
+
+  // player
+  const player = document.getElementById('player');
+  const progressRow = document.getElementById('progressRow');
+  const closeBtn = document.getElementById('closeBtn');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+
+  let current = 0, timer = null, playing = true;
+  let slideEls = [];
+
+  playBtn.addEventListener('click', startPlayer);
+
+  function startPlayer(){
+    if(photos.length === 0) return;
+    current = 0; playing = true;
+    pauseBtn.textContent = '⏸';
+    const slidesContainer = document.getElementById('slidesContainer');
+    slidesContainer.innerHTML = '';
+    slideEls = photos.map(p => {
+      const d = document.createElement('div');
+      d.className = 'slide';
+      d.style.backgroundImage = `url('${p.url}')`;
+      slidesContainer.appendChild(d);
+      return d;
+    });
+
+    progressRow.innerHTML = '';
+    photos.forEach((_, i) => {
+      const dot = document.createElement('div');
+      dot.className = 'progress-dot' + (i === 0 ? ' active' : '');
+      progressRow.appendChild(dot);
+    });
+
+    player.classList.add('active');
+    document.body.style.overflow = 'hidden';
+    if(bgMusic.src){ bgMusic.currentTime = 0; bgMusic.play().catch(()=>{}); }
+    showSlide(0);
+    scheduleNext();
+  }
+
+  function showSlide(i){
+    slideEls.forEach((el, idx) => {
+      el.classList.toggle('show', idx === i);
+      el.classList.remove('kenburns');
+    });
+    const transition = document.getElementById('transition').value;
+    if(transition === 'kenburns'){
+      void slideEls[i].offsetWidth;
+      slideEls[i].classList.add('kenburns');
+    }
+    [...progressRow.children].forEach((d, idx) => d.classList.toggle('active', idx === i));
+  }
+
+  function scheduleNext(){
+    clearTimeout(timer);
+    if(!playing) return;
+    const dur = +document.getElementById('duration').value * 1000;
+    timer = setTimeout(() => { current = (current+1) % photos.length; showSlide(current); scheduleNext(); }, dur);
+  }
+
+  function closePlayer(){
+    player.classList.remove('active');
+    document.body.style.overflow = '';
+    clearTimeout(timer);
+    bgMusic.pause();
+  }
+
+  closeBtn.addEventListener('click', closePlayer);
+  document.addEventListener('keydown', e => {
+    if(!player.classList.contains('active')) return;
+    if(e.key === 'Escape') closePlayer();
+    if(e.key === 'ArrowRight') { current = (current+1)%photos.length; showSlide(current); scheduleNext(); }
+    if(e.key === 'ArrowLeft') { current = (current-1+photos.length)%photos.length; showSlide(current); scheduleNext(); }
+    if(e.key === ' ') { e.preventDefault(); togglePause(); }
+  });
+  prevBtn.addEventListener('click', () => { current = (current-1+photos.length)%photos.length; showSlide(current); scheduleNext(); });
+  nextBtn.addEventListener('click', () => { current = (current+1)%photos.length; showSlide(current); scheduleNext(); });
+  pauseBtn.addEventListener('click', togglePause);
+
+  function togglePause(){
+    playing = !playing;
+    pauseBtn.textContent = playing ? '⏸' : '▶';
+    if(playing){ scheduleNext(); if(bgMusic.src) bgMusic.play().catch(()=>{}); }
+    else { clearTimeout(timer); bgMusic.pause(); }
+  }
+
+  loadProject();
+  renderGrid();
+})();
+</script>
+
+</body>
+</html>
